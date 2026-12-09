@@ -17,7 +17,9 @@ import java.io.PrintWriter;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class ClientHandler implements Runnable, Recipient {
     private static final int HISTORY_LIMIT = 20;
@@ -83,6 +85,8 @@ public class ClientHandler implements Runnable, Recipient {
                 case "HISTORY" -> handleHistory(command);
                 case "USERS" -> handleUsers(command);
                 case "QUIT" -> handleQuit(command);
+                case "JOIN" -> handleJoin(command);
+                case "ROOMS" -> handleRooms(command);
                 default -> send("ERROR Command not supported yet");
             }
         } catch (InvalidCommandException e) {
@@ -213,5 +217,39 @@ public class ClientHandler implements Runnable, Recipient {
                 chat.broadcastToRoom(roomName, "INFO " + username + " left " + roomName, username);
             }
         }
+    }
+
+    private void handleJoin(Command c) throws SQLException {
+        String roomName = c.getArg(0).toLowerCase(Locale.ROOT);
+
+        if (!roomName.matches("^[a-z0-9-]{2,30}$")) {
+            send("ERROR Room name must be 2-30 letters, digits or -");
+            return;
+        }
+        if (currentRoom.getName().equals(roomName)) {
+            send("ERROR You are already in " + roomName);
+            return;
+        }
+
+        String oldRoomName = currentRoom.getName();
+        Room newRoom = rooms.findOrCreate(roomName);
+        this.currentRoom = newRoom;
+
+        chat.broadcastToRoom(oldRoomName, "INFO " + user.getUsername() + " left " + oldRoomName, user.getUsername());
+        send("OK You are now in " + newRoom.getName());
+        List<Message> history = messages.findLastInRoom(newRoom.getId(), HISTORY_LIMIT);
+        for (Message m : history) {
+            send("MSG " + m.format());
+        }
+        chat.broadcastToRoom(newRoom.getName(), "INFO " + user.getUsername() + " joined " + newRoom.getName(), user.getUsername());
+    }
+
+    private void handleRooms(Command c) throws SQLException {
+        List<Room> allRooms = rooms.findAll();
+        List<String> names = new ArrayList<>();
+        for (Room r : allRooms) {
+            names.add(r.getName());
+        }
+        send("OK Rooms: " + String.join(", ", names));
     }
 }
