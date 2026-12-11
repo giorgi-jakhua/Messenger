@@ -87,7 +87,8 @@ public class ClientHandler implements Runnable, Recipient {
                 case "QUIT" -> handleQuit(command);
                 case "JOIN" -> handleJoin(command);
                 case "ROOMS" -> handleRooms(command);
-                default -> send("ERROR Command not supported yet");
+                case "W" -> handleWhisper(command);
+                default -> send("ERROR Unknown command: " + name);
             }
         } catch (InvalidCommandException e) {
             send("ERROR " + e.getMessage());
@@ -251,5 +252,38 @@ public class ClientHandler implements Runnable, Recipient {
             names.add(r.getName());
         }
         send("OK Rooms: " + String.join(", ", names));
+    }
+
+    private void handleWhisper(Command c) throws SQLException {
+        String targetName = c.getArg(0);
+        String text = c.getArg(1);
+
+        if (user.getUsername().equals(targetName)) {
+            send("ERROR You cannot message yourself");
+            return;
+        }
+
+        User target = users.findByUsername(targetName);
+        if (target == null) {
+            send("ERROR User " + targetName + " not found");
+            return;
+        }
+
+        if (!chat.isOnline(targetName)) {
+            send("ERROR " + targetName + " is not online");
+            return;
+        }
+
+        if (text.length() > MAX_MESSAGE_LENGTH) {
+            send("ERROR Message is too long (max 500)");
+            return;
+        }
+
+        Message saved = messages.savePrivateMessage(user.getId(), target.getId(), text);
+        if (!chat.sendPrivate(targetName, "PRIVATE " + saved.format())) {
+            send("ERROR " + targetName + " is not online");
+            return;
+        }
+        send("OK Sent to " + targetName);
     }
 }
