@@ -34,8 +34,8 @@ public class ClientHandler implements Runnable, Recipient {
     private final MessageDao messages;
     private final CommandParser parser = new CommandParser();
 
-    private User user;
-    private Room currentRoom;
+    private volatile User user;
+    private volatile Room currentRoom;
     private boolean running = true;
 
     public ClientHandler(Socket socket, ChatService chat, UserDao users, RoomDao rooms, MessageDao messages) throws IOException {
@@ -154,6 +154,7 @@ public class ClientHandler implements Runnable, Recipient {
         }
 
         Room general = rooms.findOrCreate("general");
+        List<Message> history = messages.findLastInRoom(general.getId(), HISTORY_LIMIT);
         this.user = found;
         this.currentRoom = general;
 
@@ -167,7 +168,6 @@ public class ClientHandler implements Runnable, Recipient {
         int onlineCount = chat.countInRoom(general.getName());
         send("OK Welcome " + user.getUsername() + "! You are in " + general.getName() + ". " + onlineCount + " online here.");
 
-        List<Message> history = messages.findLastInRoom(general.getId(), HISTORY_LIMIT);
         for (Message m : history) {
             send("MSG " + m.format());
         }
@@ -234,11 +234,11 @@ public class ClientHandler implements Runnable, Recipient {
 
         String oldRoomName = currentRoom.getName();
         Room newRoom = rooms.findOrCreate(roomName);
+        List<Message> history = messages.findLastInRoom(newRoom.getId(), HISTORY_LIMIT);
         this.currentRoom = newRoom;
 
         chat.broadcastToRoom(oldRoomName, "INFO " + user.getUsername() + " left " + oldRoomName, user.getUsername());
         send("OK You are now in " + newRoom.getName());
-        List<Message> history = messages.findLastInRoom(newRoom.getId(), HISTORY_LIMIT);
         for (Message m : history) {
             send("MSG " + m.format());
         }
