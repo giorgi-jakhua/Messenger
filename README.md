@@ -113,4 +113,4 @@ All commands are case-insensitive. Before logging in, only `REGISTER`, `LOGIN`, 
 ![Multi-Client Chat and Rooms](docs/screenshot-chat.png)
 
 ### Private Messaging (Whisper) & History
-![Private Messaging and History](docs/screenshot-private.png)
+![Private Messaging and History](docs/screenshot-private.jpg)
